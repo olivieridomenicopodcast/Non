@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sorteggia un numero</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: radial-gradient(circle at 50% 30%, #2b2d5a, #12132b);
+    color: #fff;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 28px; padding: 20px; overflow: hidden;
+  }
+  h1 { margin: 0; font-size: clamp(1.2rem, 4vw, 1.8rem); opacity: .8; font-weight: 600; }
+  #stage {
+    position: relative;
+    width: min(92vw, 520px); height: min(55vh, 360px);
+    border: 3px solid #5b5fc7; border-radius: 24px;
+    background: rgba(255,255,255,.05);
+    overflow: hidden;
+    box-shadow: 0 0 40px rgba(91,95,199,.35) inset;
+  }
+  .num {
+    position: absolute; left: 0; top: 0;
+    font-weight: 800; font-variant-numeric: tabular-nums;
+    will-change: transform; user-select: none;
+    text-shadow: 0 2px 8px rgba(0,0,0,.4);
+  }
+  #result {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 20px;
+    font-size: clamp(1.8rem, 7vw, 3rem); font-weight: 900;
+    opacity: 0; transform: scale(.3);
+    pointer-events: none;
+  }
+  #result.show { animation: pop .6s cubic-bezier(.2,1.6,.4,1) forwards; }
+  @keyframes pop { to { opacity: 1; transform: scale(1); } }
+  #hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    opacity: .4; font-size: 1.1rem; }
+  button {
+    font-size: 1.4rem; font-weight: 800; padding: 16px 34px;
+    border: 0; border-radius: 999px; cursor: pointer;
+    background: linear-gradient(135deg, #ff7a59, #ff3d81); color: #fff;
+    box-shadow: 0 8px 24px rgba(255,61,129,.45);
+    transition: transform .1s, opacity .2s;
+  }
+  button:active { transform: scale(.95); }
+  button:disabled { opacity: .5; cursor: wait; }
+</style>
+</head>
+<body>
+  <h1>🎲 Il sorteggiatore ufficiale</h1>
+  <div id="stage">
+    <div id="hint">Premi il tasto…</div>
+    <div id="result">Non è Levico Terme*</div>
+  </div>
+  <button id="btn">Sorteggia un numero</button>
+
+<script>
+const stage = document.getElementById('stage');
+const result = document.getElementById('result');
+const hint = document.getElementById('hint');
+const btn = document.getElementById('btn');
+const COUNT = 28, DURATION = 3200;
+let nums = [], raf = null;
+
+function makeNums() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  for (let i = 0; i < COUNT; i++) {
+    const el = document.createElement('div');
+    el.className = 'num';
+    const size = 22 + Math.random() * 40;
+    el.style.fontSize = size + 'px';
+    el.style.color = `hsl(${Math.random() * 360} 90% 70%)`;
+    stage.appendChild(el);
+    const a = Math.random() * Math.PI * 2, sp = 180 + Math.random() * 380;
+    nums.push({
+      el, size,
+      x: Math.random() * (w - 60), y: Math.random() * (h - 60),
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+      rot: Math.random() * 360, vr: (Math.random() - .5) * 900,
+      tick: 0
+    });
+  }
+}
+
+function shuffle() {
+  btn.disabled = true;
+  result.classList.remove('show');
+  hint.style.display = 'none';
+  nums.forEach(n => n.el.remove()); nums = [];
+  makeNums();
+  const start = performance.now();
+  let last = start;
+
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, .05); last = now;
+    const t = (now - start) / DURATION;
+    const w = stage.clientWidth, h = stage.clientHeight;
+    const slow = t > .7 ? Math.max(0, 1 - (t - .7) / .3) : 1; // rallenta alla fine
+    for (const n of nums) {
+      n.x += n.vx * dt * slow; n.y += n.vy * dt * slow; n.rot += n.vr * dt * slow;
+      const mw = w - n.size * 1.6, mh = h - n.size * 1.2;
+      if (n.x < 0) { n.x = 0; n.vx = Math.abs(n.vx); }
+      if (n.x > mw) { n.x = mw; n.vx = -Math.abs(n.vx); }
+      if (n.y < 0) { n.y = 0; n.vy = Math.abs(n.vy); }
+      if (n.y > mh) { n.y = mh; n.vy = -Math.abs(n.vy); }
+      if ((n.tick -= dt) <= 0) { n.el.textContent = Math.floor(Math.random() * 100); n.tick = .05 + Math.random() * .08; }
+      n.el.style.opacity = t > .85 ? Math.max(0, 1 - (t - .85) / .15) : 1;
+      n.el.style.transform = `translate(${n.x}px,${n.y}px) rotate(${n.rot}deg)`;
+    }
+    if (t < 1) raf = requestAnimationFrame(frame);
+    else {
+      nums.forEach(n => n.el.remove()); nums = [];
+      result.classList.add('show');
+      btn.disabled = false;
+      btn.textContent = 'Sorteggia di nuovo';
+    }
+  }
+  raf = requestAnimationFrame(frame);
+}
+btn.addEventListener('click', shuffle);
+</script>
+</body>
+</html>
